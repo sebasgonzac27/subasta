@@ -1,0 +1,47 @@
+# Gran Subasta de la Novena
+
+Subasta familiar con billetes de juego: panel del organizador y pantalla de proyección, sin internet ni servidor externo.
+
+## Instalar y ejecutar
+
+Requiere Node.js 22 o superior.
+
+```bash
+npm install      # solo la primera vez, con internet
+npm start        # compila y abre http://localhost:4173
+```
+
+Después de instalar funciona sin conexión. Deja la terminal abierta durante la subasta.
+
+## Proyectar en un televisor o video beam
+
+1. Conecta la pantalla por HDMI (o AirPlay) y configúrala como **pantalla extendida**, no duplicada.
+2. En el panel pulsa **Abrir proyección**. Si el navegador bloquea la ventana, permite las ventanas emergentes.
+3. Arrastra la ventana nueva al televisor y pulsa **Pantalla completa** allí (Esc para salir).
+4. Los sonidos salen por el computador del organizador: elige el televisor como salida de audio si quieres.
+
+Las dos ventanas deben estar en el mismo navegador.
+
+## La noche de la subasta
+
+1. **Participantes**: agrégalos por nombre. **Premios**: regístralos. **Reglas**: revísalas; se bloquean al iniciar.
+2. **Subasta → Iniciar subasta**.
+3. Por ronda: elige el premio, **Abrir subasta**, nombre del participante, incremento, **Registrar**; luego **Última oportunidad** y **Adjudicar premio**.
+4. Al final: **Finalizar subasta** y, en **Resumen**, **Exportar CSV**.
+
+Para ensayar usa **Cargar demostración** (con todo vacío) y **Borrar demostración** antes de la subasta real.
+
+## Cuidado con los datos
+
+Todo se guarda en el `localStorage` de este navegador, para esta dirección. No uses ventana de incógnito, no borres los datos del sitio y no cambies de navegador ni de puerto a mitad de la noche.
+
+## Desarrollo
+
+```bash
+npm run dev      # http://localhost:5173 (datos separados de los de npm start)
+npm test
+```
+
+- `src/logic.ts`: reglas de la subasta, sin dependencias del navegador.
+- `src/store.ts`: guardado y sincronización (`BroadcastChannel`).
+- `src/views/`: panel y proyección.

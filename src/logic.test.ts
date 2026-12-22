@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest'
+import { demoState } from './demo'
+import { apply, balance, billsFor, initialState, matchParticipants, prizesOf, repeatedNames, summary, toCsv, topBill, STARTING_PACK, type Action, type State } from './logic'
+
+let now = 1000
+const run = (s: State, ...actions: Action[]) => actions.reduce((acc, a) => apply(acc, a, now), s)
+const prize = (id: string) => ({ type: 'savePrize', prize: { id, name: id } }) as Action
+const started = (...extra: Action[]) =>
+  run(initialState(), { type: 'generate', count: 3 }, prize('a'), prize('b'), prize('c'), ...extra, { type: 'status', status: 'running' })
+const open = (s: State, prizeId: string) => run(s, { type: 'prepare', prizeId }, { type: 'open' })
+const award = (s: State) => run(s, { type: 'award', roundId: s.rounds.at(-1)!.id })
+const bid = (s: State, n: number, amount: number) => run(s, { type: 'bid', n, amount })
+
+describe('rules', () => {
+  it('starting pack adds up to the initial balance', () => {
+    expect(STARTING_PACK.reduce((t, [v, q]) => t + v * q, 0)).toBe(200000)
+  })
+
+  it('validates minimum, increments and balance', () => {
+    let s = open(started(), 'a')
+    expect(() => bid(s, 1, 1000)).toThrow('al menos')
+    s = bid(s, 1, 2000)
+    expect(() => bid(s, 2, 2000)).toThrow('solo se puede subir')
+    expect(() => bid(s, 2, 5000)).toThrow('solo se puede subir')
+    expect(bid(s, 2, 12000).rounds[0].bids).toHaveLength(2)
+    expect(() => bid(open(started(), 'a'), 1, 202000)).toThrow('solo dispone de $200.000')
+  })
+
+  it('charges only on award, once, and blocks a delivered prize', () => {
+    const bidding = bid(open(started(), 'a'), 1, 50000)
+    expect(balance(bidding, 1)).toBe(200000)
+    const s = award(bidding)
+    expect(balance(s, 1)).toBe(150000)
+    expect(() => award(s)).toThrow('ya fue adjudicada')
+    expect(() => run(s, { type: 'prepare', prizeId: 'a' })).toThrow('ya fue entregado')
+  })
+
+  it('enforces the prize limit', () => {
+    let s = started()
+    for (const id of ['a', 'b']) s = award(bid(open(s, id), 1, 2000))
+    expect(() => bid(open(s, 'c'), 1, 2000)).toThrow('límite')
+  })
+
+  it('cannot award without bids, and cancelling charges nothing', () => {
+    const s = open(started(), 'a')
+    expect(() => award(s)).toThrow('sin una oferta')
+    const cancelled = run(bid(s, 1, 2000), { type: 'cancelRound' })
+    expect(balance(cancelled, 1)).toBe(200000)
+  })
+
+  it('undoing an award returns money and prize, and keeps a record', () => {
+    const s = run(award(bid(open(started(), 'a'), 1, 20000)), { type: 'undo' })
+    expect(balance(s, 1)).toBe(200000)
+    expect(prizesOf(s, 1)).toHaveLength(0)
+    expect(s.rounds[0].status).toBe('open')
+    expect(s.log.at(-1)!.type).toBe('correction')
+    expect(s.log.find((e) => e.type === 'award')!.reverted).toBe(true)
+  })
+
+  it('each bid restarts the countdown, and bids close when it runs out', () => {
+    now = 1000
+    let s = run(open(started(), 'a'), { type: 'timer', op: 'start', seconds: 15 })
+    now = 11000
+    s = bid(s, 1, 2000)
+    expect(s.rounds[0].timer!.endsAt).toBe(26000)
+    now = 26000
+    expect(() => bid(s, 2, 4000)).toThrow('El tiempo terminó')
+    now = 1000
+  })
+
+  it('adds by name, rejects repeated names, renames after the start', () => {
+    const s = run(initialState(), { type: 'saveParticipant', name: 'Ana' })
+    expect(() => run(s, { type: 'saveParticipant', name: ' ana ' })).toThrow('Ya existe')
+    const live = run(started(), { type: 'saveParticipant', n: 1, name: 'Ana' })
+    expect(live.participants[0].name).toBe('Ana')
+    expect(() => run(live, { type: 'saveParticipant', name: 'Luis' })).toThrow('antes de iniciar')
+  })
+
+  it('matches by name: exact first, accents ignored', () => {
+    const list = [{ n: 1, name: 'Ana María' }, { n: 2, name: 'Ana' }, { n: 3, name: 'Andrés' }]
+    expect(matchParticipants(list, 'ana').map((p) => p.n)).toEqual([2])
+    expect(matchParticipants(list, 'andres').map((p) => p.n)).toEqual([3])
+    expect(matchParticipants(list, 'an')).toHaveLength(3)
+  })
+
+  it('prefers the exact name even when typed without accents', () => {
+    const list = [{ n: 1, name: 'José' }, { n: 2, name: 'José Luis' }, { n: 3, name: 'Jose' }]
+    expect(matchParticipants(list.slice(0, 2), 'jose').map((p) => p.n)).toEqual([1])
+    expect(matchParticipants(list, 'jose').map((p) => p.n)).toEqual([3])
+  })
+
+  it('reports names repeated in auctions saved before names had to be unique', () => {
+    expect(repeatedNames([{ n: 1, name: 'Ana' }, { n: 2, name: 'ana' }, { n: 3, name: 'Luis' }])).toEqual(['ana'])
+  })
+
+  it('does not reuse an id that still has history', () => {
+    let s = run(initialState(), { type: 'saveParticipant', name: 'Ana' })
+    s = { ...s, log: [{ id: 1, at: 0, type: 'info', text: 'x', n: 1 }] }
+    s = run(s, { type: 'removeParticipant', n: 1 }, { type: 'saveParticipant', name: 'Luis' })
+    expect(s.participants[0].n).toBe(2)
+  })
+
+  it('rules are locked once the auction starts', () => {
+    expect(() => run(started(), { type: 'settings', patch: { rules: initialState().rules } })).toThrow('antes de iniciar')
+  })
+})
+
+describe('a whole night', () => {
+  it('runs from registration to the last prize with consistent balances', () => {
+    let s = demoState()
+    let turn = 1
+    while (summary(s).pending.length) {
+      s = open(s, summary(s).pending[0].id)
+      while (balance(s, turn) < 2000 || prizesOf(s, turn).length >= 2) turn = (turn % 30) + 1
+      s = award(bid(s, turn, 2000))
+      turn = (turn % 30) + 1
+    }
+    const total = s.participants.reduce((t, p) => t + balance(s, p.n), 0)
+    expect(total).toBe(30 * 200000 - summary(s).spent)
+    expect(summary(s).delivered).toHaveLength(12)
+    expect(s.participants.every((p) => balance(s, p.n) >= 0 && prizesOf(s, p.n).length <= 2)).toBe(true)
+    expect(s.log.filter((e) => e.type === 'award' && !e.reverted)).toHaveLength(12)
+  })
+
+  it('splits amounts into bills and escapes formulas in CSV', () => {
+    expect(billsFor(47000).reduce((a, b) => a + b, 0)).toBe(47000)
+    expect(billsFor(1000)).toEqual([])
+    const s = run(initialState(), { type: 'saveParticipant', name: '=1+1' })
+    expect(toCsv(s)).toContain(`"'=1+1"`)
+  })
+})
+
+describe('optional dynamics', () => {
+  const dynamics = { double: true, recovery: false, exchange: true }
+
+  it('are off by default', () => {
+    expect(() => run(started(), { type: 'prepare', prizeId: 'a', extraPrizeId: 'b' })).toThrow('desactivada')
+  })
+
+  it('double prize awards both for one bid and counts two towards the limit', () => {
+    let s = started({ type: 'settings', patch: { dynamics } })
+    s = award(bid(run(s, { type: 'prepare', prizeId: 'a', extraPrizeId: 'b' }, { type: 'open' }), 1, 10000))
+    expect(prizesOf(s, 1)).toHaveLength(2)
+    expect(balance(s, 1)).toBe(190000)
+    expect(() => bid(open(s, 'c'), 1, 2000)).toThrow('límite')
+  })
+
+  it('exchange swaps prizes without moving money, and can be undone', () => {
+    let s = started({ type: 'settings', patch: { dynamics } })
+    s = award(bid(open(s, 'a'), 1, 2000))
+    s = award(bid(open(s, 'b'), 2, 4000))
+    const traded = run(s, { type: 'trade', a: 'a', b: 'b' })
+    expect(prizesOf(traded, 1)[0].id).toBe('b')
+    expect(balance(traded, 1)).toBe(balance(s, 1))
+    expect(prizesOf(run(traded, { type: 'undo' }), 1)[0].id).toBe('a')
+  })
+})
+
+it('colors the projection by the largest bill that fits', () => {
+  expect([500, 2000, 49000, 50000, 170000].map(topBill)).toEqual([2000, 2000, 20000, 50000, 100000])
+})
