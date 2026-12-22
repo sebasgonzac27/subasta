@@ -54,11 +54,11 @@ export function Participants({ store: { state, dispatch }, ask }: Props) {
                 <td>{prizesOf(state, p.n).length}</td>
                 <td>{statusOf(p)}</td>
                 <td className="whitespace-nowrap">
-                  <button className="btn btn-quiet" onClick={() => setSelected(p.n)}>Historial</button>{' '}
+                  <button className="btn btn-quiet" aria-label={`Historial de ${p.name}`} title="Historial" onClick={() => setSelected(p.n)}><Icon name="history" /></button>{' '}
                   {setup && (
                     <>
-                      <button className="btn btn-quiet" onClick={() => setForm({ n: p.n, name: p.name })}>Editar</button>{' '}
-                      <button className="btn btn-quiet text-rojo" onClick={() => ask({ title: `¿Eliminar a ${p.name}?`, confirm: 'Eliminar', danger: true, run: () => { if (dispatch({ type: 'removeParticipant', n: p.n }) && form.n === p.n) setForm({ name: '' }) } })}>Eliminar</button>
+                      <button className="btn btn-quiet" aria-label={`Editar a ${p.name}`} title="Editar" onClick={() => setForm({ n: p.n, name: p.name })}><Icon name="edit" /></button>{' '}
+                      <button className="btn btn-quiet text-rojo" onClick={() => ask({ title: `¿Eliminar a ${p.name}?`, confirm: 'Eliminar', danger: true, run: () => { if (dispatch({ type: 'removeParticipant', n: p.n }) && form.n === p.n) setForm({ name: '' }) } })} aria-label={`Eliminar a ${p.name}`} title="Eliminar"><Icon name="trash" /></button>
                     </>
                   )}
                 </td>
