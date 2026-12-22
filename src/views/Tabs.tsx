@@ -111,18 +111,23 @@ export function Prizes({ store: { state, dispatch }, ask }: Props) {
           <button type="button" className="btn" onClick={() => setForm(blank())}>Limpiar</button>
         </div>
       </form>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {state.prizes.map((p) => (
-          <article key={p.id} className="card flex flex-col gap-2">
-            <h3 className="text-lg font-bold">{p.name}</h3>
-            <p className="text-sm">{p.ownerId !== undefined ? `Entregado a ${nameOf(state, p.ownerId)}` : p.noBids ? 'Sin ofertas' : 'Pendiente'}</p>
-            <div className="mt-auto flex gap-2">
-              <button className="btn btn-quiet -ml-3" onClick={() => setForm({ ...p })}>Editar</button>
-              <button className="btn btn-quiet text-rojo" onClick={() => ask({ title: `¿Eliminar «${p.name}»?`, confirm: 'Eliminar', danger: true, run: () => dispatch({ type: 'removePrize', id: p.id }) })}>Eliminar</button>
-            </div>
-          </article>
-        ))}
-        {!state.prizes.length && <p className="col-span-full py-6 text-center">Todavía no hay premios. Registra el primero arriba.</p>}
+      <div className="card overflow-x-auto">
+        <table>
+          <thead><tr>{['Premio', 'Estado', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>
+            {state.prizes.map((p) => (
+              <tr key={p.id}>
+                <td className="font-semibold">{p.name}</td>
+                <td>{p.ownerId !== undefined ? `Entregado a ${nameOf(state, p.ownerId)}` : p.noBids ? 'Sin ofertas' : 'Pendiente'}</td>
+                <td className="whitespace-nowrap text-right">
+                  <button className="btn btn-quiet" aria-label={`Editar ${p.name}`} title="Editar" onClick={() => setForm({ ...p })}><Icon name="edit" /></button>{' '}
+                  <button className="btn btn-quiet text-rojo" aria-label={`Eliminar ${p.name}`} title="Eliminar" onClick={() => ask({ title: `¿Eliminar «${p.name}»?`, confirm: 'Eliminar', danger: true, run: () => dispatch({ type: 'removePrize', id: p.id }) })}><Icon name="trash" /></button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!state.prizes.length && <p className="py-6 text-center">Todavía no hay premios. Registra el primero arriba.</p>}
       </div>
       {state.dynamics.exchange && <Exchange store={{ state, dispatch } as Store} />}
     </div>
