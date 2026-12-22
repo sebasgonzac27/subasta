@@ -18,6 +18,9 @@ const ICONS = {
   close: 'M6 6l12 12M18 6 6 18',
   check: 'M5 13l4 4L19 7',
   download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  history: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
 }
 export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
