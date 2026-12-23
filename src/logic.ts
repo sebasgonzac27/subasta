@@ -37,7 +37,7 @@ export type Action =
   | { type: 'generate'; count: number }
   | { type: 'saveParticipant'; name: string; n?: number }
   | { type: 'removeParticipant'; n: number }
-  | { type: 'savePrize'; prize: Prize }
+  | { type: 'savePrize'; prize: Prize; quantity?: number }
   | { type: 'removePrize'; id: string }
   | { type: 'settings'; patch: Partial<Pick<State, 'eventName' | 'sound' | 'dynamics' | 'rules'>> }
   | { type: 'status'; status: State['status'] }
@@ -86,6 +86,17 @@ export const spent = (s: State, n: number) =>
 export const balance = (s: State, n: number) => s.rules.initialBalance - spent(s, n)
 export const prizesOf = (s: State, n: number) => s.prizes.filter((p) => p.ownerId === n)
 export const pendingPrizes = (s: State) => s.prizes.filter((p) => p.ownerId === undefined)
+/** Identical prizes share a name; each group is represented by its first unit. */
+export function groupPrizes(list: Prize[]): { prize: Prize; count: number }[] {
+  const groups = new Map<string, { prize: Prize; count: number }>()
+  for (const prize of list) {
+    const key = prize.name.trim().toLowerCase()
+    const group = groups.get(key)
+    if (group) group.count++
+    else groups.set(key, { prize, count: 1 })
+  }
+  return [...groups.values()]
+}
 export const timeLeft = (t: Timer, now: number) => Math.max(0, t.endsAt ? t.endsAt - now : (t.remaining ?? 0))
 export const expired = (r: Round, now: number) => r.status === 'open' && !!r.timer && timeLeft(r.timer, now) === 0
 
@@ -180,7 +191,16 @@ export function apply(state: State, action: Action, now = Date.now()): State {
     case 'savePrize': {
       if (!action.prize.name.trim()) fail('El premio necesita un nombre.')
       const i = s.prizes.findIndex((p) => p.id === action.prize.id)
-      if (i < 0) s.prizes.push(action.prize)
+      if (i < 0) {
+        const quantity = action.quantity ?? 1
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) fail('La cantidad debe ser un número entre 1 y 50.')
+        // A deleted first unit can be saved again while its siblings still exist.
+        let id = action.prize.id
+        for (let k = 1, suffix = 2; k <= quantity; k++) {
+          s.prizes.push({ ...action.prize, id })
+          while (s.prizes.some((p) => p.id === id)) id = `${action.prize.id}-${suffix++}`
+        }
+      }
       else s.prizes[i] = { ...action.prize, ownerId: s.prizes[i].ownerId, noBids: s.prizes[i].noBids }
       break
     }
