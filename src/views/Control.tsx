@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { nameOf, matchParticipants, repeatedNames, DURATIONS, activeRound, balance, checkBid, expired, initialState, money, pendingPrizes, prizesOf,
+import { nameOf, matchParticipants, repeatedNames, DURATIONS, activeRound, balance, checkBid, expired, groupPrizes, initialState, money, pendingPrizes, prizesOf,
   timeLeft, topBill, type Round } from '../logic'
 import { demoState } from '../demo'
 import { useNow } from '../store'
@@ -90,15 +90,15 @@ function NewRound({ store: { state, dispatch } }: { store: Store }) {
         <label className="mb-3 block">Premio doble, sumar:{' '}
           <select value={double} onChange={(e) => setDouble(e.target.value)}>
             <option value="">Ninguno</option>
-            {pending.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {groupPrizes(pending).map(({ prize: p }) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
       )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((p) => (
-          <button key={p.id} className="btn min-h-20 flex-col items-start gap-0 text-left" disabled={p.id === double}
+        {groupPrizes(list.filter((p) => p.id !== double)).map(({ prize: p, count }) => (
+          <button key={p.id} className="btn min-h-20 flex-col items-start gap-0 text-left"
             onClick={() => dispatch({ type: 'prepare', prizeId: p.id, extraPrizeId: double || undefined })}>
-            <span className="block text-lg">{p.name}</span>
+            <span className="block text-lg">{p.name}{count > 1 && ` · quedan ${count}`}</span>
             {state.dynamics.recovery && p.noBids && <span className="text-sm font-normal">Sin ofertas antes</span>}
           </button>
         ))}

@@ -98,17 +98,25 @@ const blank = (): Prize => ({ id: `p${Date.now()}`, name: '' })
 
 export function Prizes({ store: { state, dispatch }, ask }: Props) {
   const [form, setForm] = useState(blank)
+  const [quantity, setQuantity] = useState('1')
+  const creating = !state.prizes.some((p) => p.id === form.id)
+  const edit = (prize: Prize) => { setForm(prize); setQuantity('1') }
   const save = () => {
-    if (dispatch({ type: 'savePrize', prize: form })) setForm(blank())
+    if (dispatch({ type: 'savePrize', prize: form, quantity: Number(quantity) })) edit(blank())
   }
 
   return (
     <div className="flex flex-col gap-4">
       <form className="card grid gap-3 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); save() }}>
         <input required className="md:col-span-3" placeholder="Nombre del premio" aria-label="Nombre del premio" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        {creating && (
+          <label className="flex items-center gap-3 md:col-span-3">Cantidad
+            <input type="number" required min={1} max={50} className="w-24" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          </label>
+        )}
         <div className="flex gap-3 md:col-span-3">
           <button className="btn btn-green">Guardar premio</button>
-          <button type="button" className="btn" onClick={() => setForm(blank())}>Limpiar</button>
+          <button type="button" className="btn" onClick={() => edit(blank())}>Limpiar</button>
         </div>
       </form>
       <div className="card overflow-x-auto">
@@ -120,7 +128,7 @@ export function Prizes({ store: { state, dispatch }, ask }: Props) {
                 <td className="font-semibold">{p.name}</td>
                 <td>{p.ownerId !== undefined ? `Entregado a ${nameOf(state, p.ownerId)}` : p.noBids ? 'Sin ofertas' : 'Pendiente'}</td>
                 <td className="whitespace-nowrap text-right">
-                  <button className="btn btn-quiet" aria-label={`Editar ${p.name}`} title="Editar" onClick={() => setForm({ ...p })}><Icon name="edit" /></button>{' '}
+                  <button className="btn btn-quiet" aria-label={`Editar ${p.name}`} title="Editar" onClick={() => edit({ ...p })}><Icon name="edit" /></button>{' '}
                   <button className="btn btn-quiet text-rojo" aria-label={`Eliminar ${p.name}`} title="Eliminar" onClick={() => ask({ title: `¿Eliminar «${p.name}»?`, confirm: 'Eliminar', danger: true, run: () => dispatch({ type: 'removePrize', id: p.id }) })}><Icon name="trash" /></button>
                 </td>
               </tr>
@@ -211,7 +219,7 @@ export function Summary({ store: { state } }: Props) {
         {groups.map(([title, items]) => (
           <div key={title} className="card">
             <h3 className="font-bold">{title} ({items.length})</h3>
-            <ul className="mt-2">{items.map((item) => <li key={item} className="border-t border-linea py-1.5">{item}</li>)}</ul>
+            <ul className="mt-2">{items.map((item, i) => <li key={i} className="border-t border-linea py-1.5">{item}</li>)}</ul>
           </div>
         ))}
       </div>

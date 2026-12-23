@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoState } from './demo'
-import { apply, balance, billsFor, initialState, matchParticipants, prizesOf, repeatedNames, summary, toCsv, topBill, STARTING_PACK, type Action, type State } from './logic'
+import { apply, balance, billsFor, groupPrizes, initialState, matchParticipants, prizesOf, repeatedNames, summary, toCsv, topBill, STARTING_PACK, type Action, type State } from './logic'
 
 let now = 1000
 const run = (s: State, ...actions: Action[]) => actions.reduce((acc, a) => apply(acc, a, now), s)
@@ -154,6 +154,24 @@ describe('optional dynamics', () => {
     expect(balance(traded, 1)).toBe(balance(s, 1))
     expect(prizesOf(run(traded, { type: 'undo' }), 1)[0].id).toBe('a')
   })
+})
+
+it('creates one prize per unit and groups them by name', () => {
+  const s = run(initialState(), { type: 'savePrize', prize: { id: 'k', name: 'Llavero' }, quantity: 3 }, prize(' llavero '))
+  expect(new Set(s.prizes.map((p) => p.id)).size).toBe(4)
+  expect(groupPrizes(s.prizes).map((g) => [g.prize.id, g.count])).toEqual([['k', 4]])
+})
+
+it('never repeats a prize id when a deleted unit is saved again', () => {
+  const save = { type: 'savePrize', prize: { id: 'k', name: 'Llavero' }, quantity: 3 } as Action
+  const s = run(initialState(), save, { type: 'removePrize', id: 'k' }, save)
+  expect(s.prizes).toHaveLength(5)
+  expect(new Set(s.prizes.map((p) => p.id)).size).toBe(5)
+})
+
+it('rejects an invalid quantity', () => {
+  for (const quantity of [0, 1.5, 51, NaN])
+    expect(() => run(initialState(), { type: 'savePrize', prize: { id: 'k', name: 'x' }, quantity })).toThrow('cantidad')
 })
 
 it('colors the projection by the largest bill that fits', () => {
