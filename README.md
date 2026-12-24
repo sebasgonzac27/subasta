@@ -1,6 +1,12 @@
 # Gran Subasta de la Novena
 
-Subasta familiar con billetes de juego: panel del organizador y pantalla de proyección, sin internet ni servidor externo.
+Subasta familiar con billetes de juego: panel del organizador y pantalla de proyección, sin servidor de datos. Se puede usar en línea o instalar para trabajar sin internet.
+
+## Usar en línea
+
+Abre <https://sebasgonzac27.github.io/subasta/>. No hay que instalar nada, pero necesita internet para cargar. Si la conexión puede fallar esa noche, usa la instalación local.
+
+Los datos no se comparten entre la versión en línea y la local: elige una y quédate en ella. Para pasar una subasta de una a otra, usa **Guardar respaldo** y **Restaurar respaldo**.
 
 ## Instalar y ejecutar
 
@@ -47,3 +53,5 @@ npm test
 - `src/logic.ts`: reglas de la subasta, sin dependencias del navegador.
 - `src/store.ts`: guardado y sincronización (`BroadcastChannel`).
 - `src/views/`: panel y proyección.
+
+Cada PR corre los tests y el build. Al llegar a `main`, si pasan, se publica en GitHub Pages; evita hacer merge durante la subasta.
