@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { nameOf, matchParticipants, repeatedNames, DURATIONS, activeRound, balance, checkBid, expired, groupPrizes, initialState, money, pendingPrizes, prizesOf,
+import { nameOf, matchParticipants, repeatedNames, DURATIONS, activeRound, balance, expired, groupPrizes, initialState, money, pendingPrizes, prizesOf,
   surplusPrizes, timeLeft, topBill, type Round } from '../logic'
 import { demoState } from '../demo'
 import { useNow } from '../store'
@@ -117,31 +117,22 @@ function Bidding({ store: { state, dispatch, setError }, ask, round }: { store: 
   const now = useNow()
   const [picked, setWho] = useState<number>()
   const [typed, setTyped] = useState('')
-  const [raise, setRaise] = useState<number>()
   const [custom, setCustom] = useState('')
   const matches = matchParticipants(state.participants, typed)
   const who = picked ?? (typed.trim() && matches.length === 1 ? matches[0].n : undefined)
   const prize = state.prizes.find((p) => p.id === round.prizeId)!
   const top = round.bids[round.bids.length - 1]
   const current = top?.amount
-  const amount = custom ? Number(custom) : current === undefined ? state.rules.minBid + (raise ?? 0) : raise ? current + raise : undefined
   const open = round.status === 'open'
   const timer = round.timer
   const over = expired(round, now)
   const person = state.participants.find((p) => p.n === who)
-  const problem = who !== undefined && amount !== undefined && open ? checkBid(state, who, amount, now) : undefined
 
-  const submit = (value = amount) => {
+  const submit = (amount: number) => {
     if (who === undefined) return setError('Elige quién puja.')
-    if (value === undefined) return setError('Elige cuánto sube la oferta.')
-    if (dispatch({ type: 'bid', n: who, amount: value })) {
-      setWho(undefined); setTyped(''); setRaise(undefined); setCustom('')
+    if (dispatch({ type: 'bid', n: who, amount })) {
+      setWho(undefined); setTyped(''); setCustom('')
     }
-  }
-  /** With someone chosen it registers at once; otherwise it waits for a name. */
-  const choose = (increment = 0) => {
-    if (who !== undefined) return submit((current ?? state.rules.minBid) + increment)
-    setRaise(increment || undefined); setCustom('')
   }
   // The filter stays as it is, so a second click cannot land on someone else.
   const pick = (n: number) => setWho(n)
@@ -151,10 +142,10 @@ function Bidding({ store: { state, dispatch, setError }, ask, round }: { store: 
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[1fr_28rem]">
-      <form className="card flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <form className="card flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); submit(lowest) }}>
         <h2 className="text-xl font-bold">1. ¿Quién puja?</h2>
         {repeated.length > 0 && <p className="font-semibold text-rojo">Hay nombres repetidos ({repeated.join(', ')}). Cámbialos en Participantes.</p>}
-        <input autoFocus aria-label="Nombre del participante" placeholder="Nombre (Enter registra la oferta)" className="text-2xl"
+        <input autoFocus aria-label="Nombre del participante" placeholder={`Nombre (Enter ofrece ${money(lowest)})`} className="text-2xl"
           value={typed} onChange={(e) => { setTyped(e.target.value); setWho(undefined) }} />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
           {matches.map((p) => {
@@ -192,18 +183,19 @@ function Bidding({ store: { state, dispatch, setError }, ask, round }: { store: 
             <h2 className="mt-2 text-xl font-bold">2. ¿Cuánto {top ? 'sube' : 'ofrece'}?</h2>
             <p>Elige a la persona, toca el valor y queda registrado.</p>
             <div className="grid grid-cols-3 gap-2">
-              {!top && <button aria-pressed={!raise && !custom} className={`btn col-span-3 ${!raise && !custom ? '' : 'btn-night'}`} onClick={() => choose()}>Precio inicial {money(state.rules.minBid)}</button>}
+              {!top && <button disabled={who === undefined} className="btn btn-gold col-span-3" onClick={() => submit(state.rules.minBid)}>Precio inicial {money(state.rules.minBid)}</button>}
               {state.rules.increments.map((inc) => (
-                <button key={inc} aria-pressed={raise === inc && !custom} className={`btn min-h-14 px-1 text-xl ${raise === inc && !custom ? '' : 'btn-night'}`} onClick={() => choose(inc)}>
+                <button key={inc} disabled={who === undefined} className={`btn min-h-14 px-1 text-xl ${over && top ? 'btn-night' : 'btn-gold'}`} onClick={() => submit((current ?? state.rules.minBid) + inc)}>
                   +{money(inc)}
                 </button>
               ))}
             </div>
-            {!top && <input type="number" step={1000} min={state.rules.minBid} placeholder="Otro valor inicial" aria-label="Otro valor inicial" value={custom} onChange={(e) => setCustom(e.target.value)} />}
-            <button className={`btn min-h-16 text-xl font-bold ${over && top ? 'btn-night' : 'btn-gold'}`} onClick={() => submit()}>
-              3. Registrar{who !== undefined && amount !== undefined ? `: ${nameOf(state, who)} ofrece ${money(amount)}` : ' oferta'}
-            </button>
-            {problem && <p className="rounded-lg bg-white p-2 font-semibold text-rojo">{problem}</p>}
+            {!top && (
+              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); submit(Number(custom)) }}>
+                <input type="number" required step={1000} min={state.rules.minBid} placeholder="Otro valor inicial" aria-label="Otro valor inicial" className="min-w-0 grow" value={custom} onChange={(e) => setCustom(e.target.value)} />
+                <button className="btn btn-night" disabled={who === undefined}>Registrar</button>
+              </form>
+            )}
 
             <div className="mt-3 flex flex-col gap-2 border-t border-white/25 pt-4">
               <h2 className="font-semibold">Cuenta regresiva</h2>
