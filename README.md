@@ -24,7 +24,7 @@ Las dos ventanas deben estar en el mismo navegador.
 
 ## La noche de la subasta
 
-1. **Participantes**: agrégalos por nombre. **Premios**: regístralos. **Reglas**: revísalas; se bloquean al iniciar.
+1. **Participantes**: agrégalos por nombre. **Premios**: regístralos. **Reglas**: revísalas; se bloquean al iniciar. Si alguien llega tarde, agrégalo en **Participantes** a mitad de la subasta.
 2. **Subasta → Iniciar subasta**.
 3. Por ronda: elige el premio, **Abrir subasta**, nombre del participante, incremento, **Registrar**; luego **Última oportunidad** y **Adjudicar premio**.
 4. Al final: **Finalizar subasta** y, en **Resumen**, **Exportar CSV**.
