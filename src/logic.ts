@@ -1,7 +1,7 @@
 // Business rules. Pure: no DOM, no storage. `apply` returns a new state or throws a message for the organizer.
 
 export const BILLS = [2000, 5000, 10000, 20000, 50000, 100000]
-export const STARTING_PACK: [number, number][] = [[2000, 5], [5000, 2], [10000, 1], [20000, 1], [50000, 1], [100000, 1]]
+const STARTING_PACK: [number, number][] = [[2000, 5], [5000, 2], [10000, 1], [20000, 1], [50000, 1], [100000, 1]]
 export const DURATIONS = [3, 10, 15, 30]
 
 export type Participant = { n: number; name: string }
@@ -86,6 +86,8 @@ export const spent = (s: State, n: number) =>
 export const balance = (s: State, n: number) => s.rules.initialBalance - spent(s, n)
 export const prizesOf = (s: State, n: number) => s.prizes.filter((p) => p.ownerId === n)
 export const pendingPrizes = (s: State) => s.prizes.filter((p) => p.ownerId === undefined)
+/** Prizes left over even if everyone reaches the limit. */
+export const surplusPrizes = (s: State) => Math.max(0, s.prizes.length - s.participants.length * s.rules.maxPrizes)
 /** Identical prizes share a name; each group is represented by its first unit. */
 export function groupPrizes(list: Prize[]): { prize: Prize; count: number }[] {
   const groups = new Map<string, { prize: Prize; count: number }>()
@@ -113,6 +115,13 @@ export function billsFor(amount: number): number[] {
     }
   }
   return best[amount / 1000] ?? []
+}
+
+/** Bills each person starts with, as [value, quantity]; empty when no bills add up to the balance. */
+export const startingPack = (amount: number): [number, number][] => {
+  if (amount === 200000) return STARTING_PACK
+  const bills = billsFor(amount)
+  return BILLS.map((b): [number, number] => [b, bills.filter((v) => v === b).length]).filter(([, quantity]) => quantity)
 }
 
 export function checkBid(s: State, n: number, amount: number, now: number): string | undefined {
