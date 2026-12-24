@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoState } from './demo'
-import { apply, balance, billsFor, groupPrizes, initialState, matchParticipants, prizesOf, repeatedNames, summary, toCsv, topBill, STARTING_PACK, type Action, type State } from './logic'
+import { apply, balance, billsFor, groupPrizes, initialState, matchParticipants, parseBackup, prizesOf, repeatedNames, summary, toCsv, topBill, STARTING_PACK, type Action, type State } from './logic'
 
 let now = 1000
 const run = (s: State, ...actions: Action[]) => actions.reduce((acc, a) => apply(acc, a, now), s)
@@ -55,6 +55,12 @@ describe('rules', () => {
     expect(s.rounds[0].status).toBe('open')
     expect(s.log.at(-1)!.type).toBe('correction')
     expect(s.log.find((e) => e.type === 'award')!.reverted).toBe(true)
+  })
+
+  it('undoing the last award of a finished auction puts it back in progress', () => {
+    const s = run(award(bid(open(started(), 'a'), 1, 2000)), { type: 'status', status: 'finished' }, { type: 'undo' })
+    expect(s.rounds[0].status).toBe('open')
+    expect(s.status).toBe('running')
   })
 
   it('each bid restarts the countdown, and bids close when it runs out', () => {
@@ -202,4 +208,26 @@ it('rejects an invalid quantity', () => {
 
 it('colors the projection by the largest bill that fits', () => {
   expect([500, 2000, 49000, 50000, 170000].map(topBill)).toEqual([2000, 2000, 20000, 50000, 100000])
+})
+
+describe('backup', () => {
+  it('restores a saved auction, with its countdown stopped', () => {
+    const s = run(bid(open(started(), 'a'), 1, 2000), { type: 'timer', op: 'start', seconds: 15 })
+    const restored = parseBackup(JSON.stringify(s))
+    expect(restored.rounds[0].timer).toEqual({ duration: 15, remaining: 15000 })
+    expect({ ...restored, rounds: [], undo: [] }).toEqual({ ...s, rounds: [], undo: [] })
+    expect(run(restored, { type: 'undo' }, { type: 'undo' }).rounds[0].status).toBe('preparing')
+  })
+
+  it('undoing after a reload keeps undelivered prizes pending', () => {
+    const reloaded = JSON.parse(JSON.stringify(open(started(), 'a'))) as State
+    expect(summary(run(reloaded, { type: 'undo' })).pending).toHaveLength(3)
+  })
+
+  it('rejects files that are not a usable backup', () => {
+    const s = open(started(), 'a')
+    const broken = [{}, null, { participants: [], rounds: [{}] }, { ...s, prizes: [] }, { ...s, rules: {} }, { ...s, status: 'x' }, { ...s, participants: [{ n: 1 }] }]
+    for (const text of ['not json', ...broken.map((b) => JSON.stringify(b))])
+      expect(() => parseBackup(text), text).toThrow('no es un respaldo')
+  })
 })
