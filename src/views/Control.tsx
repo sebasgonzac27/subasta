@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { nameOf, matchParticipants, repeatedNames, DURATIONS, activeRound, balance, checkBid, expired, groupPrizes, initialState, money, pendingPrizes, prizesOf,
-  timeLeft, topBill, type Round } from '../logic'
+  surplusPrizes, timeLeft, topBill, type Round } from '../logic'
 import { demoState } from '../demo'
 import { useNow } from '../store'
 import { Icon } from '../ui'
@@ -50,6 +50,7 @@ export default function Control({ store, ask, go }: { store: Store; ask: Ask; go
 function Setup({ store: { state, dispatch, replace }, go }: { store: Store; go: Go }) {
   const people = state.participants.length
   const prizes = state.prizes.length
+  const surplus = surplusPrizes(state)
   const steps = [
     { tab: 'Participantes', done: people > 0, text: people ? `${people} en la lista` : 'Agrega a quienes van a pujar' },
     { tab: 'Premios', done: prizes > 0, text: prizes ? `${prizes} por subastar` : 'Registra lo que se va a subastar' },
@@ -69,6 +70,11 @@ function Setup({ store: { state, dispatch, replace }, go }: { store: Store; go: 
           </li>
         ))}
       </ul>
+      {people > 0 && surplus > 0 && (
+        <p className="mb-6 font-semibold text-rojo">
+          {surplus === 1 ? 'Sobrará al menos 1 premio' : `Sobrarán al menos ${surplus} premios`}: con {people} {people === 1 ? 'participante' : 'participantes'} y un máximo de {state.rules.maxPrizes} por persona solo se pueden entregar {people * state.rules.maxPrizes}. Agrega participantes o sube el máximo en Reglas.
+        </p>
+      )}
       <div className="flex flex-wrap gap-3">
         <button className="btn btn-green min-h-14 px-6 text-xl" disabled={!people || !prizes} onClick={() => dispatch({ type: 'status', status: 'running' })}>Iniciar subasta</button>
         {!people && !prizes && <button className="btn min-h-14" onClick={() => replace(demoState())}>Cargar demostración</button>}

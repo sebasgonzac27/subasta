@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoState } from './demo'
-import { apply, balance, billsFor, groupPrizes, initialState, matchParticipants, parseBackup, prizesOf, repeatedNames, summary, toCsv, topBill, STARTING_PACK, type Action, type State } from './logic'
+import { apply, balance, billsFor, groupPrizes, initialState, matchParticipants, parseBackup, prizesOf, repeatedNames, summary, toCsv, topBill, startingPack, surplusPrizes, type Action, type State } from './logic'
 
 let now = 1000
 const run = (s: State, ...actions: Action[]) => actions.reduce((acc, a) => apply(acc, a, now), s)
@@ -13,7 +13,10 @@ const bid = (s: State, n: number, amount: number) => run(s, { type: 'bid', n, am
 
 describe('rules', () => {
   it('starting pack adds up to the initial balance', () => {
-    expect(STARTING_PACK.reduce((t, [v, q]) => t + v * q, 0)).toBe(200000)
+    expect(startingPack(200000)).toEqual([[2000, 5], [5000, 2], [10000, 1], [20000, 1], [50000, 1], [100000, 1]])
+    expect(startingPack(300000)).toEqual([[100000, 3]])
+    expect(startingPack(57000)).toEqual([[2000, 1], [5000, 1], [50000, 1]])
+    expect(startingPack(200500)).toEqual([])
   })
 
   it('validates minimum, increments and balance', () => {
@@ -130,6 +133,12 @@ describe('rules', () => {
     s = { ...s, log: [{ id: 1, at: 0, type: 'info', text: 'x', n: 1 }] }
     s = run(s, { type: 'removeParticipant', n: 1 }, { type: 'saveParticipant', name: 'Luis' })
     expect(s.participants[0].n).toBe(2)
+  })
+
+  it('counts the prizes nobody will have room to win', () => {
+    const s = run(initialState(), { type: 'generate', count: 1 }, prize('a'), prize('b'))
+    expect(surplusPrizes(s)).toBe(0)
+    expect(surplusPrizes(run(s, prize('c')))).toBe(1)
   })
 
   it('rules are locked once the auction starts', () => {

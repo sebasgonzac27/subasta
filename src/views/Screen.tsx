@@ -1,6 +1,6 @@
 // Projection view. Read-only on purpose: it never calls dispatch.
 import { useEffect, useState, type ReactNode } from 'react'
-import { nameOf, BILLS, STARTING_PACK, billsFor, expired, lastRound, money, pad, pendingPrizes, spent, summary, timeLeft, topBill,
+import { nameOf, BILLS, billsFor, expired, lastRound, money, pad, pendingPrizes, spent, startingPack, summary, timeLeft, topBill,
   type Prize, type Round, type State } from '../logic'
 import { useNow, useStore } from '../store'
 import { Bill, bill, Rosette, Waves } from '../ui'
@@ -141,7 +141,7 @@ function Welcome({ state }: { state: State }) {
           <div className="mt-auto mb-9">
             <p className="mb-5 text-2xl font-semibold">Cada participante empieza con {money(state.rules.initialBalance)}</p>
             <div className="flex">
-              {STARTING_PACK.map(([value, qty], i) => (
+              {startingPack(state.rules.initialBalance).map(([value, qty], i) => (
                 <figure key={value} className="not-first:-ml-10" style={{ rotate: `${i % 2 ? 2 : -2}deg` }}>
                   <Bill value={value} className="h-[75px] w-[150px] shadow-[0_6px_14px_rgb(0_0_0/0.3)]" />
                   <figcaption className="mt-1 text-2xl font-extrabold">×{qty}</figcaption>
