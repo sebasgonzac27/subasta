@@ -68,12 +68,38 @@ describe('rules', () => {
     now = 1000
   })
 
+  it('a bid during the last call leaves at least 10 seconds to answer', () => {
+    now = 1000
+    const s = bid(run(open(started(), 'a'), { type: 'timer', op: 'start', seconds: 3 }), 1, 2000)
+    expect(s.rounds[0].timer!.endsAt).toBe(11000)
+  })
+
+  it('lets a late guest join and bid in the open round', () => {
+    const s = run(open(started(), 'a'), { type: 'saveParticipant', name: 'Luis' })
+    const late = s.participants.find((p) => p.name === 'Luis')!
+    expect(balance(s, late.n)).toBe(200000)
+    expect(bid(s, late.n, 2000).rounds[0].bids).toHaveLength(1)
+  })
+
+  it('rejects rules that would make every bid fail', () => {
+    const save = (patch: object) => () => run(initialState(), { type: 'settings', patch: { rules: { ...initialState().rules, ...patch } } })
+    expect(save({ minBid: 2500 })).toThrow('múltiplos de $1.000')
+    expect(save({ increments: [2000, 500] })).toThrow('múltiplos de $1.000')
+    expect(save({ minBid: 201000 })).toThrow('saldo inicial')
+    expect(save({ minBid: 200000, increments: [1000] })).not.toThrow()
+  })
+
+  it('the leader cannot outbid themselves', () => {
+    const s = bid(open(started(), 'a'), 1, 2000)
+    expect(() => bid(s, 1, 4000)).toThrow('ya va ganando')
+    expect(bid(bid(s, 2, 4000), 1, 6000).rounds[0].bids).toHaveLength(3)
+  })
+
   it('adds by name, rejects repeated names, renames after the start', () => {
     const s = run(initialState(), { type: 'saveParticipant', name: 'Ana' })
     expect(() => run(s, { type: 'saveParticipant', name: ' ana ' })).toThrow('Ya existe')
     const live = run(started(), { type: 'saveParticipant', n: 1, name: 'Ana' })
     expect(live.participants[0].name).toBe('Ana')
-    expect(() => run(live, { type: 'saveParticipant', name: 'Luis' })).toThrow('antes de iniciar')
   })
 
   it('matches by name: exact first, accents ignored', () => {

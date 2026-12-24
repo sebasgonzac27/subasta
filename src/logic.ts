@@ -122,7 +122,9 @@ export function checkBid(s: State, n: number, amount: number, now: number): stri
   if (expired(r, now)) return 'El tiempo terminó. Reinicia la cuenta regresiva para aceptar más ofertas.'
   if (!s.participants.some((p) => p.n === n)) return 'No existe ese participante.'
   if (!Number.isInteger(amount) || amount <= 0 || amount % 1000) return 'La oferta debe ser un múltiplo de $1.000.'
-  const current = r.bids[r.bids.length - 1]?.amount
+  const top = r.bids[r.bids.length - 1]
+  if (top?.n === n) return `${nameOf(s, n)} ya va ganando.`
+  const current = top?.amount
   if (current === undefined && amount < s.rules.minBid) return `La primera oferta debe ser de al menos ${money(s.rules.minBid)}.`
   if (current !== undefined && !s.rules.increments.includes(amount - current))
     return `Desde ${money(current)} solo se puede subir ${s.rules.increments.map(money).join(', ')}.`
@@ -172,9 +174,7 @@ export function apply(state: State, action: Action, now = Date.now()): State {
       break
     }
     case 'saveParticipant': {
-      // Names can be fixed at any time; adding people only before the start.
-      if (action.n === undefined) inSetup()
-      else person(action.n)
+      if (action.n !== undefined) person(action.n)
       const name = action.name.trim()
       if (!name) fail('Escribe un nombre.')
       if (s.participants.some((p) => p.n !== action.n && p.name.toLowerCase() === name.toLowerCase()))
@@ -216,6 +216,9 @@ export function apply(state: State, action: Action, now = Date.now()): State {
         const positive = [rules.initialBalance, rules.minBid, rules.maxPrizes, ...rules.increments]
         if (!rules.increments.length || positive.some((v) => !Number.isInteger(v) || v <= 0))
           fail('Las reglas necesitan valores enteros positivos.')
+        if ([rules.minBid, ...rules.increments].some((v) => v % 1000))
+          fail('La oferta mínima y los incrementos deben ser múltiplos de $1.000.')
+        if (rules.minBid > rules.initialBalance) fail('La oferta mínima no puede superar el saldo inicial.')
       }
       Object.assign(s, action.patch)
       break
@@ -261,8 +264,11 @@ export function apply(state: State, action: Action, now = Date.now()): State {
       const r = openRound()
       remember(`oferta de ${nameOf(s, action.n)} por ${money(action.amount)}`)
       r.bids.push({ n: action.n, amount: action.amount, at: now })
-      const seconds = r.timer?.duration
-      if (seconds) r.timer = { duration: seconds, endsAt: now + seconds * 1000 }
+      if (r.timer) {
+        // A bid during the 3-second last call must still leave time to answer.
+        const seconds = Math.max(10, r.timer.duration)
+        r.timer = { duration: seconds, endsAt: now + seconds * 1000 }
+      }
       log('bid', `Ronda ${r.number}: ${person(action.n).name} ofrece ${money(action.amount)}`, action.n)
       break
     }

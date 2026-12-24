@@ -21,15 +21,13 @@ export function Participants({ store: { state, dispatch }, ask }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-lg">Escribe cada nombre directamente en la tabla; se guarda al pasar a otra casilla o con Enter.</p>
-      {setup && (
-        <form className="card flex flex-wrap items-center gap-3" onSubmit={(e) => {
-          e.preventDefault()
-          if (dispatch({ type: 'saveParticipant', ...form })) setForm({ name: '' })
-        }}>
-          <input required placeholder="Nombre" aria-label="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <button className="btn btn-green">{form.n === undefined ? 'Agregar' : 'Guardar cambios'}</button>
-        </form>
-      )}
+      <form className="card flex flex-wrap items-center gap-3" onSubmit={(e) => {
+        e.preventDefault()
+        if (dispatch({ type: 'saveParticipant', ...form })) setForm({ name: '' })
+      }}>
+        <input required placeholder="Nombre" aria-label="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <button className="btn btn-green">{form.n === undefined ? 'Agregar' : 'Guardar cambios'}</button>
+      </form>
       {person && <Detail store={{ state } as Store} person={person} />}
       <div className="card overflow-x-auto">
         <input type="search" placeholder="Buscar por nombre" aria-label="Buscar participante" className="mb-3 w-full max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} />
