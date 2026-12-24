@@ -125,12 +125,17 @@ function Bidding({ store: { state, dispatch, setError }, ask, round }: { store: 
   const person = state.participants.find((p) => p.n === who)
   const problem = who !== undefined && amount !== undefined && open ? checkBid(state, who, amount, now) : undefined
 
-  const submit = () => {
+  const submit = (value = amount) => {
     if (who === undefined) return setError('Elige quién puja.')
-    if (amount === undefined) return setError('Elige cuánto sube la oferta.')
-    if (dispatch({ type: 'bid', n: who, amount })) {
+    if (value === undefined) return setError('Elige cuánto sube la oferta.')
+    if (dispatch({ type: 'bid', n: who, amount: value })) {
       setWho(undefined); setTyped(''); setRaise(undefined); setCustom('')
     }
+  }
+  /** With someone chosen it registers at once; otherwise it waits for a name. */
+  const choose = (increment = 0) => {
+    if (who !== undefined) return submit((current ?? state.rules.minBid) + increment)
+    setRaise(increment || undefined); setCustom('')
   }
   // The filter stays as it is, so a second click cannot land on someone else.
   const pick = (n: number) => setWho(n)
@@ -179,16 +184,17 @@ function Bidding({ store: { state, dispatch, setError }, ask, round }: { store: 
         ) : (
           <>
             <h2 className="mt-2 text-xl font-bold">2. ¿Cuánto {top ? 'sube' : 'ofrece'}?</h2>
+            <p>Elige a la persona, toca el valor y queda registrado.</p>
             <div className="grid grid-cols-3 gap-2">
-              {!top && <button aria-pressed={!raise && !custom} className={`btn col-span-3 ${!raise && !custom ? '' : 'btn-night'}`} onClick={() => { setRaise(undefined); setCustom('') }}>Precio inicial {money(state.rules.minBid)}</button>}
+              {!top && <button aria-pressed={!raise && !custom} className={`btn col-span-3 ${!raise && !custom ? '' : 'btn-night'}`} onClick={() => choose()}>Precio inicial {money(state.rules.minBid)}</button>}
               {state.rules.increments.map((inc) => (
-                <button key={inc} aria-pressed={raise === inc && !custom} className={`btn min-h-14 px-1 text-xl ${raise === inc && !custom ? '' : 'btn-night'}`} onClick={() => { setRaise(inc); setCustom('') }}>
+                <button key={inc} aria-pressed={raise === inc && !custom} className={`btn min-h-14 px-1 text-xl ${raise === inc && !custom ? '' : 'btn-night'}`} onClick={() => choose(inc)}>
                   +{money(inc)}
                 </button>
               ))}
             </div>
             {!top && <input type="number" step={1000} min={state.rules.minBid} placeholder="Otro valor inicial" aria-label="Otro valor inicial" value={custom} onChange={(e) => setCustom(e.target.value)} />}
-            <button className={`btn min-h-16 text-xl font-bold ${over && top ? 'btn-night' : 'btn-gold'}`} onClick={submit}>
+            <button className={`btn min-h-16 text-xl font-bold ${over && top ? 'btn-night' : 'btn-gold'}`} onClick={() => submit()}>
               3. Registrar{who !== undefined && amount !== undefined ? `: ${nameOf(state, who)} ofrece ${money(amount)}` : ' oferta'}
             </button>
             {problem && <p className="rounded-lg bg-white p-2 font-semibold text-rojo">{problem}</p>}

@@ -26,7 +26,7 @@ Las dos ventanas deben estar en el mismo navegador.
 
 1. **Participantes**: agrégalos por nombre. **Premios**: regístralos. **Reglas**: revísalas; se bloquean al iniciar. Si alguien llega tarde, agrégalo en **Participantes** a mitad de la subasta.
 2. **Subasta → Iniciar subasta**.
-3. Por ronda: elige el premio, **Abrir subasta**, nombre del participante, incremento, **Registrar**; luego **Última oportunidad** y **Adjudicar premio**.
+3. Por ronda: elige el premio, **Abrir subasta**, nombre del participante y toca el incremento (queda registrado de una vez); luego **Última oportunidad** y **Adjudicar premio**.
 4. Al final: **Finalizar subasta** y, en **Resumen**, **Exportar CSV**.
 
 Para ensayar usa **Cargar demostración** (con todo vacío) y **Borrar demostración** antes de la subasta real.
@@ -34,6 +34,8 @@ Para ensayar usa **Cargar demostración** (con todo vacío) y **Borrar demostrac
 ## Cuidado con los datos
 
 Todo se guarda en el `localStorage` de este navegador, para esta dirección. No uses ventana de incógnito, no borres los datos del sitio y no cambies de navegador ni de puerto a mitad de la noche.
+
+En **Reglas → Guardar respaldo** descargas la subasta completa; hazlo antes de iniciar y cada tanto. **Restaurar respaldo** la recupera en este o en otro computador, y reemplaza lo que haya allí.
 
 ## Desarrollo
 

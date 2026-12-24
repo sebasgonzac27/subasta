@@ -40,6 +40,7 @@ export default function Organizer() {
   const [question, setQuestion] = useState<Parameters<Ask>[0]>()
   useSounds(store)
   const View = TABS[tab]
+  const lastAction = state.undo.at(-1)?.label
   const go = (name: keyof typeof TABS) => { setTab(name); setError('') }
 
   return (
@@ -55,7 +56,7 @@ export default function Organizer() {
             <button className="btn btn-night" onClick={() => dispatch({ type: 'settings', patch: { sound: !state.sound } })}>
               <Icon name={state.sound ? 'sound' : 'mute'} />{state.sound ? 'Con sonido' : 'En silencio'}
             </button>
-            <button className="btn btn-night" disabled={!state.undo.length} onClick={() => dispatch({ type: 'undo' })}><Icon name="undo" />Deshacer</button>
+            <button className="btn btn-night" title={lastAction} disabled={!lastAction} onClick={() => dispatch({ type: 'undo' })}><Icon name="undo" /><span className="max-w-72 truncate">Deshacer{lastAction && `: ${lastAction}`}</span></button>
             <button className="btn btn-night" onClick={openScreen}><Icon name="screen" />Abrir proyección</button>
           </div>
           <nav className="-mx-3 flex overflow-x-auto">

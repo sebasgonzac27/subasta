@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { balance, initialState, matchParticipants, money, nameOf, prizesOf, spent, summary, toCsv,
-  type Participant, type Prize, type Rules as RulesType } from '../logic'
+import { useRef, useState, type ChangeEvent } from 'react'
+import { balance, initialState, matchParticipants, money, nameOf, parseBackup, prizesOf, spent, summary, toCsv,
+  type Participant, type Prize, type Rules as RulesType, type State } from '../logic'
 import { Icon } from '../ui'
 import type { Ask, Store } from './Organizer'
 
@@ -183,15 +183,16 @@ export function History({ store: { state } }: Props) {
   )
 }
 
+function download(name: string, type: string, text: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([text], { type }))
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
 export function Summary({ store: { state } }: Props) {
   const s = summary(state)
-  const download = () => {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([toCsv(state)], { type: 'text/csv;charset=utf-8' }))
-    link.download = 'subasta-novena.csv'
-    link.click()
-    URL.revokeObjectURL(link.href)
-  }
   const stats: [string, string | number][] = [
     ['Premios entregados', s.delivered.length],
     ['Dinero ficticio gastado', money(s.spent)],
@@ -205,7 +206,7 @@ export function Summary({ store: { state } }: Props) {
   ]
   return (
     <div className="flex flex-col gap-4">
-      <button className="btn btn-green self-start" onClick={download}><Icon name="download" />Exportar CSV</button>
+      <button className="btn btn-green self-start" onClick={() => download('subasta-novena.csv', 'text/csv;charset=utf-8', toCsv(state))}><Icon name="download" />Exportar CSV</button>
       <dl className="card">
         {stats.map(([label, value]) => (
           <div key={label} className="flex flex-wrap justify-between gap-x-6 border-b border-linea py-2 text-lg last:border-0">
@@ -231,12 +232,30 @@ const DYNAMICS = {
   exchange: 'Intercambio voluntario de premios',
 } as const
 
-export function Rules({ store: { state, dispatch, replace }, ask }: Props) {
+export function Rules({ store: { state, dispatch, replace, setError }, ask, go }: Props & { go: (tab: 'Subasta') => void }) {
   const r = state.rules
   const [form, setForm] = useState({
     initialBalance: String(r.initialBalance), minBid: String(r.minBid), maxPrizes: String(r.maxPrizes), increments: r.increments.join(', '),
   })
   const locked = state.status !== 'setup'
+  const file = useRef<HTMLInputElement>(null)
+  // Leaving this tab first drops the form, which still holds the old rules.
+  const swap = (next: State) => { go('Subasta'); replace(next) }
+  const restore = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0]
+    e.target.value = '' // so the same file can be picked again
+    if (!picked) return
+    try {
+      setError('')
+      const next = parseBackup(await picked.text())
+      ask({
+        title: '¿Restaurar este respaldo?', confirm: 'Restaurar', danger: true, run: () => swap(next),
+        body: `Tiene ${next.participants.length} participantes, ${next.prizes.length} premios y ${next.rounds.length} rondas. Reemplaza todo lo que hay ahora.`,
+      })
+    } catch (error) {
+      setError((error as Error).message)
+    }
+  }
   const field = (key: keyof typeof form, label: string) => (
     <label className="flex flex-col gap-1">{label}
       <input disabled={locked} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
@@ -272,9 +291,15 @@ export function Rules({ store: { state, dispatch, replace }, ask }: Props) {
           </label>
         ))}
       </fieldset>
+      <div className="card flex flex-wrap items-center gap-3">
+        <p className="mr-auto"><b className="block">Respaldo</b>Guarda la subasta completa en un archivo para recuperarla aquí o en otro computador.</p>
+        <button className="btn" onClick={() => download('subasta-novena.json', 'application/json', JSON.stringify(state))}><Icon name="download" />Guardar respaldo</button>
+        <button className="btn" onClick={() => file.current?.click()}><Icon name="restart" />Restaurar respaldo</button>
+        <input ref={file} type="file" hidden accept=".json,application/json" onChange={restore} />
+      </div>
       <button className="btn self-start text-rojo" onClick={() => ask({
         title: '¿Reiniciar toda la subasta?', body: 'Se borran participantes, premios, rondas e historial. No se puede deshacer.', confirm: 'Borrar todo', danger: true,
-        run: () => replace(initialState()),
+        run: () => swap(initialState()),
       })}>Reiniciar todo</button>
     </div>
   )

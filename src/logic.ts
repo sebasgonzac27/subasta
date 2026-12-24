@@ -324,15 +324,24 @@ export function apply(state: State, action: Action, now = Date.now()): State {
   return s
 }
 
+/** A restored countdown would already be stale, so it comes back stopped. */
+function stopTimers(rounds: Round[]) {
+  for (const r of rounds)
+    if (r.timer) r.timer = { duration: r.timer.duration, remaining: r.timer.duration * 1000 }
+}
+
 function undo(state: State, now: number): State {
   const snap = state.undo[state.undo.length - 1] ?? fail('No hay nada para deshacer.')
   const s = structuredClone(state)
   s.undo.pop()
   s.rounds = structuredClone(snap.rounds)
-  // A restored countdown would already be stale, so it comes back stopped.
-  for (const r of s.rounds)
-    if (r.timer) r.timer = { duration: r.timer.duration, remaining: r.timer.duration * 1000 }
-  for (const p of s.prizes) [p.ownerId, p.noBids] = snap.owners[p.id] ?? [p.ownerId, p.noBids]
+  stopTimers(s.rounds)
+  if (s.status === 'finished' && activeRound(s)) s.status = 'running'
+  for (const p of s.prizes) {
+    // Saved snapshots come back with null instead of undefined, which would read as delivered.
+    const [ownerId, noBids] = snap.owners[p.id] ?? [p.ownerId, p.noBids]
+    Object.assign(p, { ownerId: ownerId ?? undefined, noBids: noBids ?? undefined })
+  }
   for (const e of s.log) if (e.id > snap.logId && e.type !== 'correction') e.reverted = true
   s.log.push({ id: ++s.seq, at: now, type: 'correction', text: `Corrección administrativa: se deshizo ${snap.label}` })
   return s
@@ -350,6 +359,26 @@ export function summary(s: State) {
     others: s.participants.filter((p) => !prizesOf(s, p.n).length),
     disputed: top?.bids.length ? { prize: s.prizes.find((p) => p.id === top.prizeId)!, bids: top.bids.length } : undefined,
     highest: bids.sort((a, b) => b.amount - a.amount)[0],
+  }
+}
+
+/** Checks the whole shape first: a broken state would be saved and leave the app blank on every load. */
+export function parseBackup(text: string): State {
+  try {
+    const s: State = JSON.parse(text)
+    const numbers = [s.rules.initialBalance, s.rules.minBid, s.rules.maxPrizes, ...s.rules.increments, s.seq]
+    const valid = typeof s.eventName === 'string' && typeof s.dynamics === 'object'
+      && ['setup', 'running', 'paused', 'finished'].includes(s.status)
+      && numbers.every(Number.isInteger)
+      && s.participants.every((p) => Number.isInteger(p.n) && typeof p.name === 'string')
+      && s.prizes.every((p) => typeof p.id === 'string' && typeof p.name === 'string')
+      && s.rounds.every((r) => s.prizes.some((p) => p.id === r.prizeId) && r.bids.every((b) => Number.isInteger(b.amount)))
+      && s.log.every((e) => typeof e.text === 'string') && Array.isArray(s.undo)
+    if (!valid) throw new Error()
+    stopTimers(s.rounds)
+    return s
+  } catch {
+    return fail('Ese archivo no es un respaldo de la subasta.')
   }
 }
 
